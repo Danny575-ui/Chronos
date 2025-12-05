@@ -5,21 +5,13 @@ faiss-cpu
 networkx
 PyPDF2
 requests
+matplotlib
 
 # API (optional)
 fastapi
 uvicorn
 pydantic
 python-multipart
-
-# For HuggingFace LLMs (optional - only if not using Ollama)
-# Uncomment if you want to use HuggingFace models:
-# transformers
-# torch
-# accelerate
-
-# For OpenAI (optional - paid)
-# openai
 
 # Utils
 tqdm

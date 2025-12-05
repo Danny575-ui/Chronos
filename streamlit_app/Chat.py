@@ -1,184 +1,344 @@
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
 import streamlit as st
 from chronos.embeddings.sentence_transformer_embedder import SentenceTransformerEmbedder
 from chronos.vectorstore.faiss_hnsw import FaissHNSW
 from chronos.rag.retriever import Retriever
-from chronos.rag.reasoner import Reasoner, SimpleReasoner
-from chronos.config import FAISS_INDEX_PATH, EMBEDDING_DIM
+from chronos.rag.reasoner import Reasoner
+from chronos.rag.investigation_engine import InvestigationEngine
+from chronos.config import FAISS_INDEX_PATH, EMBEDDING_DIM, DATA_DIR, INDEX_DIR
+from chronos.ingestion.chunker import simple_chunk
+from chronos.ingestion.pdf_parser import extract_text_from_pdf
+from chronos.graph.entity_extractor import extract_entities
+from chronos.graph.graph_builder import GraphBuilder
+import json
+from networkx.readwrite import json_graph
+import networkx as nx
 
+st.set_page_config(page_title="Chronos Investigation", layout="wide", initial_sidebar_state="expanded")
+
+# Modern professional CSS
+# Replace ONLY the st.markdown CSS section (around line 16-58)
+
+st.markdown("""
+<style>
+    /* Minimal styling - keep Streamlit defaults */
+    
+    /* Just ensure text is visible */
+    .stChatMessage p {
+        color: inherit;
+    }
+    
+    /* Suspect cards with subtle styling */
+    .suspect-card {
+        padding: 15px;
+        margin: 10px 0;
+        border-radius: 8px;
+        border-left: 4px solid;
+    }
+    
+    .suspect-card.critical {
+        border-left-color: #d32f2f;
+        background-color: rgba(211, 47, 47, 0.05);
+    }
+    
+    .suspect-card.high {
+        border-left-color: #f57c00;
+        background-color: rgba(245, 124, 0, 0.05);
+    }
+    
+    .suspect-card.medium {
+        border-left-color: #fbc02d;
+        background-color: rgba(251, 192, 45, 0.05);
+    }
+    
+    /* Layer badges */
+    .layer-badge {
+        display: inline-block;
+        padding: 4px 10px;
+        border-radius: 12px;
+        font-size: 11px;
+        font-weight: bold;
+        margin-right: 6px;
+        color: white;
+    }
+    
+    .layer-1 { background-color: #2196f3; }
+    .layer-2 { background-color: #9c27b0; }
+    .layer-3 { background-color: #ff9800; }
+    .layer-4 { background-color: #f44336; }
+</style>
+""", unsafe_allow_html=True)
 
 def load_vectorstore():
     try:
         store = FaissHNSW.load(dim=EMBEDDING_DIM, index_path=str(FAISS_INDEX_PATH))
         return store
-    except Exception as e:
-        st.error(f"Could not load vector store: {e}")
+    except:
         return None
 
+def load_graph():
+    try:
+        with open(DATA_DIR / "graph.json", 'r') as f:
+            g_json = json.load(f)
+        return json_graph.node_link_graph(g_json)
+    except:
+        return nx.MultiDiGraph()
 
-def app():
-    st.set_page_config(page_title="Chronos - Investigation Chat", layout="wide")
-    
-    # Dark theme CSS for police terminal style
-    st.markdown("""
-    <style>
-        .stApp {
-            background-color: #0a0e27;
-            color: #00ff41;
-        }
-        .chat-message {
-            padding: 1rem;
-            border-radius: 0.5rem;
-            margin: 0.5rem 0;
-            border: 1px solid #00ff41;
-            background: rgba(0, 255, 65, 0.05);
-        }
-        .user-message {
-            border-color: #00d4ff;
-            background: rgba(0, 212, 255, 0.05);
-        }
-        h1, h2, h3 {
-            color: #00ff41 !important;
-            text-shadow: 0 0 10px #00ff41;
-        }
-    </style>
-    """, unsafe_allow_html=True)
-    
-    st.title("🔍 CHRONOS INVESTIGATION TERMINAL")
-    st.markdown("---")
-    
-    # Sidebar - LLM Selection
-    st.sidebar.header("⚙️ LLM Configuration")
-    
-    llm_option = st.sidebar.selectbox(
-        "Select LLM",
-        ["Ollama (Recommended - Free)", "HuggingFace (Free, Slow)", "Simple (No AI)", "OpenAI (Paid)"],
-        index=0
-    )
-    
-    # Model selection based on LLM type
-    if "Ollama" in llm_option:
-        model = st.sidebar.selectbox(
-            "Ollama Model",
-            ["llama3.2", "mistral", "phi3", "llama2"],
-            help="Run 'ollama pull llama3.2' to download"
-        )
-        llm_type = "ollama"
-    elif "HuggingFace" in llm_option:
-        model = st.sidebar.selectbox(
-            "HuggingFace Model",
-            ["microsoft/phi-2", "meta-llama/Llama-2-7b-chat-hf", "google/flan-t5-base"],
-            help="Will download on first use (~3GB)"
-        )
-        llm_type = "huggingface"
-    elif "OpenAI" in llm_option:
-        model = st.sidebar.selectbox("OpenAI Model", ["gpt-3.5-turbo", "gpt-4"])
-        llm_type = "openai"
-        if not st.sidebar.text_input("OpenAI API Key", type="password"):
-            st.sidebar.warning("⚠️ Enter API key to use OpenAI")
+def process_uploaded_file(uploaded_file, store, embedder, graph_builder):
+    """Process uploaded file and add to index"""
+    try:
+        file_path = DATA_DIR / uploaded_file.name
+        with open(file_path, "wb") as f:
+            f.write(uploaded_file.getbuffer())
+        
+        if uploaded_file.name.endswith('.pdf'):
+            text = extract_text_from_pdf(str(file_path))
+        else:
+            text = file_path.read_text(encoding='utf-8')
+        
+        chunks = simple_chunk(text)
+        vectors = embedder.embed(chunks)
+        metadatas = [
+            {"doc_id": uploaded_file.name, "chunk_id": f"{uploaded_file.name}::chunk{i}", 
+             "text": c, "source": uploaded_file.name}
+            for i, c in enumerate(chunks)
+        ]
+        ids = [f"{uploaded_file.name}::chunk{i}" for i in range(len(chunks))]
+        
+        store.add(vectors, metadatas, ids)
+        store.save()
+        
+        entities = extract_entities(text)
+        docs = [{"doc_id": uploaded_file.name, "text": text, "entities": entities, 
+                 "metadata": {"source": uploaded_file.name}}]
+        graph_builder.build_from_documents(docs)
+        
+        G = graph_builder.to_networkx()
+        g_json = json_graph.node_link_data(G)
+        with open(DATA_DIR / "graph.json", 'w') as f:
+            json.dump(g_json, f)
+        
+        return True, len(chunks), len(entities)
+    except Exception as e:
+        st.error(f"Error processing file: {e}")
+        return False, 0, 0
+
+# Sidebar
+st.sidebar.title("⚙️ Investigation Settings")
+
+# Model selection (ONLY Llama 3.1 and 3.2)
+st.sidebar.subheader("🤖 AI Model")
+model = st.sidebar.radio(
+    "Llama Version",
+    ["llama3.2", "llama3.1"],
+    index=0,
+    help="Select Llama model (3.2 recommended - 3GB)"
+)
+
+# Ollama status
+import requests
+try:
+    response = requests.get("http://localhost:11434/api/tags", timeout=2)
+    if response.status_code == 200:
+        st.sidebar.success("✅ Ollama Connected")
     else:
-        llm_type = "simple"
-        model = None
-    
-    st.sidebar.markdown("---")
-    st.sidebar.markdown("### 📖 Quick Guide")
-    st.sidebar.markdown("""
-    **Ollama Setup (Easiest):**
-    1. Install: [ollama.ai](https://ollama.ai)
-    2. Run: `ollama pull llama3.2`
-    3. Start: `ollama serve`
-    
-    **No LLM?** Use "Simple" mode to see retrieved evidence without AI.
-    """)
-    
-    # Load components
+        st.sidebar.error("❌ Ollama Error")
+except:
+    st.sidebar.error("❌ Ollama Not Running")
+    st.sidebar.code("ollama serve", language="bash")
+
+st.sidebar.markdown("---")
+
+# File Upload
+st.sidebar.subheader("📁 Upload Case Files")
+uploaded_files = st.sidebar.file_uploader(
+    "Add evidence (PDF/TXT)",
+    type=['pdf', 'txt'],
+    accept_multiple_files=True
+)
+
+if uploaded_files and st.sidebar.button("📤 Process Files", type="primary", use_container_width=True):
     embedder = SentenceTransformerEmbedder()
     store = load_vectorstore()
     
     if store is None:
-        st.error("❌ No FAISS index found. Run `python examples/build_index.py case_pdfs` first.")
-        return
+        store = FaissHNSW(dim=EMBEDDING_DIM, index_path=str(FAISS_INDEX_PATH))
     
-    retriever = Retriever(store, embedder)
-    
-    # Initialize reasoner
+    graph_builder = GraphBuilder()
     try:
-        if llm_type == "simple":
-            reasoner = SimpleReasoner()
-        else:
-            reasoner = Reasoner(llm_type=llm_type, model_name=model)
-        st.sidebar.success(f"✅ Using: {llm_option}")
-    except Exception as e:
-        st.sidebar.error(f"❌ LLM Error: {e}")
-        reasoner = SimpleReasoner()
-        st.sidebar.info("Falling back to Simple mode")
+        G = load_graph()
+        graph_builder.G = G
+    except:
+        pass
     
-    # Chat interface
-    st.header("💬 Investigation Chat")
+    progress = st.sidebar.progress(0)
+    status = st.sidebar.empty()
     
-    if 'history' not in st.session_state:
-        st.session_state.history = []
+    for i, file in enumerate(uploaded_files):
+        status.text(f"Processing {file.name}...")
+        success, chunks, entities = process_uploaded_file(file, store, embedder, graph_builder)
+        if success:
+            st.sidebar.success(f"✅ {file.name}: {chunks} chunks, {entities} entities")
+        progress.progress((i + 1) / len(uploaded_files))
     
-    # Query input
-    col1, col2 = st.columns([4, 1])
-    with col1:
-        query = st.text_input("🔎 Ask a question about the case:", placeholder="Who is the primary suspect?")
-    with col2:
-        ask_button = st.button("🚀 Ask", use_container_width=True)
-    
-    if ask_button and query.strip():
-        with st.spinner("🔍 Searching case files..."):
-            hits = retriever.retrieve(query, k=6)
+    status.text("✅ All files processed!")
+    st.rerun()
+
+# Main UI
+st.title("🔍 Chronos Investigation System")
+st.caption("Professional 4-Layer Criminal Investigation AI")
+
+# Load components
+embedder = SentenceTransformerEmbedder()
+store = load_vectorstore()
+
+if store is None:
+    st.warning("⚠️ No case database found")
+    st.info("👈 Upload case files using the sidebar to begin investigation")
+    st.stop()
+
+G = load_graph()
+retriever = Retriever(store, embedder)
+
+try:
+    reasoner = Reasoner(llm_type="ollama", model_name=model)
+    investigation_engine = InvestigationEngine(G, retriever, reasoner)
+except Exception as e:
+    st.error(f"❌ Failed to initialize AI: {e}")
+    st.stop()
+
+# Investigation Mode Selection
+st.subheader("🎯 Investigation Mode")
+mode = st.radio(
+    "Select Mode",
+    ["Quick Query", "Full 4-Layer Investigation"],
+    horizontal=True
+)
+
+# Initialize session state
+if 'messages' not in st.session_state:
+    st.session_state.messages = []
+
+# Chat interface
+st.markdown("---")
+st.subheader("💬 Investigation Chat")
+
+# Display chat history
+for message in st.session_state.messages:
+    with st.chat_message(message["role"]):
+        st.markdown(message["content"])
         
-        if not hits:
-            st.warning("No relevant evidence found.")
-        else:
-            with st.spinner("🧠 Generating analysis..."):
-                context = [(d[0], d[1]) for d in hits]
-                res = reasoner.generate(query, context)
+        if message["role"] == "assistant":
+            # Show investigation layers if available
+            if "investigation" in message:
+                inv = message["investigation"]
+                
+                with st.expander("📊 4-Layer Analysis", expanded=True):
+                    # Create tabs for each layer
+                    tab1, tab2, tab3, tab4 = st.tabs([
+                        "🔵 Layer 1: Proximity", 
+                        "🟣 Layer 2: Motives", 
+                        "🟠 Layer 3: Contradictions", 
+                        "🔴 Layer 4: Patterns"
+                    ])
+                    
+                    with tab1:
+                        for suspect in inv["layer1_proximity"][:5]:
+                            risk = suspect['risk_level'].lower()
+                            st.markdown(f"""
+                            <div class="suspect-card {risk}">
+                                <span class="layer-badge layer-1">LAYER 1</span>
+                                <strong>{suspect['name']}</strong> - Risk: {suspect['risk_level']} (Score: {suspect['score']})<br>
+                                <small>Evidence: {', '.join(suspect['evidence'][:2])}</small>
+                            </div>
+                            """, unsafe_allow_html=True)
+                    
+                    with tab2:
+                        for suspect in inv["layer2_motives"][:5]:
+                            risk = suspect['risk_level'].lower()
+                            st.markdown(f"""
+                            <div class="suspect-card {risk}">
+                                <span class="layer-badge layer-2">LAYER 2</span>
+                                <strong>{suspect['name']}</strong> - Risk: {suspect['risk_level']} (Score: {suspect['total_score']})<br>
+                                <small>Motives: {', '.join(suspect.get('motives', [])[:2]) if suspect.get('motives') else 'None identified'}</small>
+                            </div>
+                            """, unsafe_allow_html=True)
+                    
+                    with tab3:
+                        for suspect in inv["layer3_contradictions"][:5]:
+                            risk = suspect['risk_level'].lower()
+                            st.markdown(f"""
+                            <div class="suspect-card {risk}">
+                                <span class="layer-badge layer-3">LAYER 3</span>
+                                <strong>{suspect['name']}</strong> - Risk: {suspect['risk_level']} (Score: {suspect['total_score']})<br>
+                                <small>Red Flags: {', '.join(suspect.get('contradictions', [])[:2]) if suspect.get('contradictions') else 'None detected'}</small>
+                            </div>
+                            """, unsafe_allow_html=True)
+                    
+                    with tab4:
+                        for suspect in inv["layer4_patterns"][:5]:
+                            risk = suspect['risk_level'].lower()
+                            st.markdown(f"""
+                            <div class="suspect-card {risk}">
+                                <span class="layer-badge layer-4">LAYER 4</span>
+                                <strong>{suspect['name']}</strong> - Risk: {suspect['risk_level']} (Score: {suspect['total_score']})<br>
+                                <small>Patterns: {', '.join(suspect.get('patterns', [])[:2]) if suspect.get('patterns') else 'No patterns found'}</small>
+                            </div>
+                            """, unsafe_allow_html=True)
             
-            st.session_state.history.append({
-                "query": query,
-                "answer": res.get('answer'),
-                "hits": hits,
-                "model": res.get('model', 'unknown')
-            })
-    
-    # Display chat history
-    st.markdown("---")
-    st.subheader("📜 Investigation Log")
-    
-    for i, entry in enumerate(reversed(st.session_state.history)):
-        # User question
-        st.markdown(f"""
-        <div class="chat-message user-message">
-            <b>👤 INVESTIGATOR:</b> {entry['query']}
-        </div>
-        """, unsafe_allow_html=True)
-        
-        # AI answer
-        st.markdown(f"""
-        <div class="chat-message">
-            <b>🤖 CHRONOS ({entry.get('model', 'N/A')}):</b><br>
-            {entry['answer']}
-        </div>
-        """, unsafe_allow_html=True)
-        
-        # Evidence trace (expandable)
-        with st.expander(f"📋 Evidence Trace #{len(st.session_state.history) - i}"):
-            for j, (score, chunk) in enumerate(entry['hits'][:3], 1):
-                st.markdown(f"**Source {j}:** `{chunk.get('source', 'unknown')}`")
-                st.text(chunk.get('text', '')[:400] + "...")
-                st.markdown(f"*Relevance: {1/(1+score):.2%}*")
-                st.markdown("---")
-        
-        st.markdown("<br>", unsafe_allow_html=True)
-    
-    # Clear history button
-    if st.session_state.history:
-        if st.button("🗑️ Clear Investigation Log"):
-            st.session_state.history = []
-            st.rerun()
+            # Show sources
+            elif "sources" in message:
+                with st.expander("📄 Evidence Sources"):
+                    for i, src in enumerate(message["sources"], 1):
+                        st.caption(f"**Source {i}:** {src['source']}")
+                        st.text(src['text'][:300] + "...")
 
+# Chat input
+if prompt := st.chat_input("Ask about the investigation..."):
+    st.session_state.messages.append({"role": "user", "content": prompt})
+    with st.chat_message("user"):
+        st.markdown(prompt)
+    
+    with st.chat_message("assistant"):
+        if mode == "Full 4-Layer Investigation":
+            with st.spinner("🔍 Running 4-layer investigation analysis..."):
+                result = investigation_engine.investigate(prompt)
+                response = result["final_report"]
+                
+                st.markdown(response)
+                
+                st.session_state.messages.append({
+                    "role": "assistant",
+                    "content": response,
+                    "investigation": result
+                })
+        else:
+            with st.spinner("Searching evidence..."):
+                hits = retriever.retrieve(prompt, k=5)
+                
+                if not hits:
+                    response = "No relevant information found."
+                    st.markdown(response)
+                    st.session_state.messages.append({"role": "assistant", "content": response})
+                else:
+                    context = [(d[0], d[1]) for d in hits]
+                    result = reasoner.generate(prompt, context)
+                    response = result.get('answer', 'No response.')
+                    
+                    st.markdown(response)
+                    
+                    sources = [{"source": d[1].get('source'), "text": d[1].get('text')} for d in hits[:3]]
+                    st.session_state.messages.append({
+                        "role": "assistant",
+                        "content": response,
+                        "sources": sources
+                    })
 
-if __name__ == "__main__":
-    app()
+# Clear button
+if st.session_state.messages:
+    if st.button("🗑️ Clear Chat", use_container_width=True):
+        st.session_state.messages = []
+        st.rerun()

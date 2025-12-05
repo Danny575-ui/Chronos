@@ -1,25 +1,43 @@
 import streamlit as st
 
-st.set_page_config(page_title="Chronos — Investigation Console", layout="wide")
+st.set_page_config(page_title="Chronos", layout="wide")
 
-st.title("🔍 Chronos — Criminal Investigation Assistant")
+st.title("🔍 Chronos Investigation System")
+st.subheader("Professional 4-Layer Criminal Investigation AI")
+
 st.markdown("""
-Chronos lets you index case files, explore the knowledge graph of entities, and ask investigative questions via a chatbot.
+### 🎯 How It Works
+
+Chronos uses a professional **4-layer investigation methodology**:
+
+**🔵 Layer 1: Proximity Analysis**
+- Identifies people near victim/location/time
+- Physical evidence connections
+
+**🟣 Layer 2: Motive Analysis**
+- Financial motives (robbery, inheritance)
+- Personal motives (revenge, jealousy)
+- Opportunity assessment
+
+**🟠 Layer 3: Contradiction Detection**
+- Alibi inconsistencies
+- Timeline contradictions
+- Impossible locations (person at 2 places at once)
+
+**🔴 Layer 4: Cross-Case Pattern Analysis**
+- Similar MO from other cases
+- Repeat offenders
+- Pattern matching
 
 ### 🚀 Quick Start
-1. Put case PDFs in `case_pdfs/` folder
-2. Run: `python examples/build_index.py case_pdfs`
-3. Use the sidebar to navigate to **Chat** or **Graph Viewer**
+1. **Upload case files** (sidebar → Chat page)
+2. **Select investigation mode** (Quick or 4-Layer)
+3. **Ask questions** about suspects, motives, evidence
 
-### ⚙️ LLM Options
-- **Ollama (Free)**: Best option - runs Llama locally
-- **HuggingFace (Free)**: Slower without GPU
-- **Simple Mode**: No AI, just retrieval
-- **OpenAI (Paid)**: Best quality but costs money
-
-### 📚 Documentation
-Visit the [GitHub repository](https://github.com/yourusername/chronos) for full documentation.
+### 📊 Navigation
+Use the sidebar to access:
+- **Chat**: Main investigation interface
+- **Graph View**: Visualize entity relationships
 """)
 
-st.sidebar.header("📍 Navigation")
-st.sidebar.info("Use the pages in the sidebar to navigate")
+st.info("👈 Go to **Chat** in the sidebar to start investigating")
