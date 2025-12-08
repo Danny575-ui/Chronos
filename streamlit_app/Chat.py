@@ -174,6 +174,18 @@ st.markdown("""
     
     .recommendation-box strong {
         color: #fbbf24;
+        font-size: 1.1em;
+    }
+    
+    .recommendation-box ul {
+        margin-top: 10px;
+        margin-bottom: 0;
+    }
+    
+    .recommendation-box li {
+        color: #fef3c7 !important;
+        margin-bottom: 8px;
+        line-height: 1.6;
     }
     
     /* Radio buttons - Investigation controls */
@@ -265,21 +277,79 @@ def process_uploaded_file(uploaded_file, store, embedder, graph_builder):
     except Exception as e:
         return False, 0, 0
 
-def generate_short_summary(full_response: str) -> str:
-    """Extract 2-3 line summary from full response"""
+def extract_recommendations(full_response: str) -> list:
+    """Extract recommendation bullets from response"""
+    recommendations = []
     lines = full_response.split('\n')
-    summary_lines = []
+    
+    # Look for recommendation sections
+    in_recommendation_section = False
     
     for line in lines:
-        if line.strip() and not line.strip().startswith('#') and not line.strip().startswith('*'):
-            summary_lines.append(line.strip())
-            if len(summary_lines) >= 2:
+        line_lower = line.lower().strip()
+        
+        # Check if entering recommendation section
+        if any(keyword in line_lower for keyword in [
+            'recommendation', 'suggest', 'consider', 'next step', 
+            'action', 'priorit', 'investigate'
+        ]):
+            in_recommendation_section = True
+            continue
+        
+        # Extract bullet points or numbered items
+        if in_recommendation_section or any(keyword in line_lower for keyword in ['recommend', 'suggest', 'consider']):
+            # Clean the line
+            cleaned = line.strip()
+            
+            # Check if it's a bullet or numbered item
+            if (cleaned.startswith('•') or cleaned.startswith('-') or 
+                cleaned.startswith('*') or cleaned[0:2].replace('.', '').isdigit()):
+                # Remove bullet/number prefix
+                text = cleaned.lstrip('•-*0123456789. ')
+                if len(text) > 10:  # Only if substantial
+                    recommendations.append(text)
+            # Also catch lines with "consider", "recommend" etc
+            elif any(word in line_lower for word in ['consider:', 'recommend:', 'suggest:']):
+                text = line.strip()
+                if len(text) > 10:
+                    recommendations.append(text)
+    
+    # If no recommendations found, look for automated recommendations section
+    if not recommendations:
+        if '📋 **AUTOMATED RECOMMENDATIONS:**' in full_response or 'AUTOMATED RECOMMENDATIONS' in full_response:
+            parts = full_response.split('AUTOMATED RECOMMENDATIONS')
+            if len(parts) > 1:
+                auto_section = parts[1]
+                for line in auto_section.split('\n'):
+                    if '•' in line and len(line.strip()) > 10:
+                        recommendations.append(line.strip())
+    
+    return recommendations[:7]  # Limit to top 7
+
+def generate_short_summary(full_response: str) -> str:
+    """Extract 2-3 line summary from full response"""
+    lines = [l.strip() for l in full_response.split('\n') if l.strip()]
+    
+    # Skip headers and section markers
+    summary_lines = []
+    for line in lines:
+        if (not line.startswith('#') and 
+            not line.startswith('*') and 
+            not line.upper() == line and  # Skip all-caps headers
+            len(line) > 30 and  # Must be substantial
+            not line.startswith('LAYER') and
+            not line.startswith('PROTOCOL') and
+            not 'ANALYSIS' in line.upper()[:30]):
+            
+            summary_lines.append(line)
+            if len(summary_lines) >= 3:
                 break
     
     if summary_lines:
-        return ' '.join(summary_lines[:2])
+        return ' '.join(summary_lines[:3])
     else:
-        return full_response[:300] + "..."
+        # Fallback: just take first 300 chars
+        return full_response[:300].strip() + "..."
 
 # Sidebar
 st.sidebar.title("⚙️ INVESTIGATION CONTROL")
@@ -368,6 +438,8 @@ except Exception as e:
 # Initialize session state
 if 'messages' not in st.session_state:
     st.session_state.messages = []
+if 'show_details' not in st.session_state:
+    st.session_state.show_details = {}
 
 # Chat interface
 st.subheader("💬 INVESTIGATION ANALYSIS")
@@ -377,26 +449,30 @@ for idx, message in enumerate(st.session_state.messages):
     with st.chat_message(message["role"]):
         st.markdown(message["content"])
         
-        # Show "Get Details" button if this is a summary
+        # Show recommendations if available
+        if message["role"] == "assistant" and message.get("recommendations"):
+            recs = message["recommendations"]
+            if recs:
+                recs_html = "<br>".join([f"• {r}" for r in recs])
+                st.markdown(f"""
+                <div class="recommendation-box">
+                <strong>💡 INVESTIGATIVE ACTIONS:</strong><br><br>
+                {recs_html}
+                </div>
+                """, unsafe_allow_html=True)
+        
+        # Show "Get Details" button or full details
         if message["role"] == "assistant" and message.get("has_details"):
-            if message.get("show_details"):
+            # Check if details should be shown
+            if st.session_state.show_details.get(idx, False):
                 # Show full details
                 with st.expander("📋 FULL INVESTIGATION REPORT", expanded=True):
                     st.markdown(message["full_response"])
             else:
                 # Show button to get details
                 if st.button(f"🔍 VIEW FULL ANALYSIS", key=f"detail_{idx}"):
-                    st.session_state.messages[idx]["show_details"] = True
+                    st.session_state.show_details[idx] = True
                     st.rerun()
-        
-        # Show recommendations if available
-        if message["role"] == "assistant" and message.get("recommendations"):
-            st.markdown(f"""
-            <div class="recommendation-box">
-            <strong>💡 INVESTIGATIVE ACTIONS:</strong><br>
-            {message["recommendations"]}
-            </div>
-            """, unsafe_allow_html=True)
 
 # Chat input
 if prompt := st.chat_input("Enter investigation query..."):
@@ -410,14 +486,7 @@ if prompt := st.chat_input("Enter investigation query..."):
             full_response = crime_analyzer.analyze(prompt)
             
             # Extract recommendations
-            recommendations = []
-            for line in full_response.split('\n'):
-                if ('recommend' in line.lower() or 'suggest' in line.lower() or 
-                    'consider' in line.lower() or line.strip().startswith('•') or
-                    line.strip().startswith('-')):
-                    recommendations.append(line.strip())
-            
-            recommendations_text = '<br>'.join(recommendations[:5]) if recommendations else None
+            recommendations = extract_recommendations(full_response)
             
             # Generate short summary
             short_summary = generate_short_summary(full_response)
@@ -425,28 +494,29 @@ if prompt := st.chat_input("Enter investigation query..."):
             # Display short summary
             st.markdown(short_summary)
             
-            # Show recommendations inline
-            if recommendations_text:
+            # Show recommendations
+            if recommendations:
+                recs_html = "<br>".join([f"• {r}" for r in recommendations])
                 st.markdown(f"""
                 <div class="recommendation-box">
-                <strong>💡 INVESTIGATIVE ACTIONS:</strong><br>
-                {recommendations_text}
+                <strong>💡 INVESTIGATIVE ACTIONS:</strong><br><br>
+                {recs_html}
                 </div>
                 """, unsafe_allow_html=True)
             
             # Store in session with details
+            new_idx = len(st.session_state.messages)
             st.session_state.messages.append({
                 "role": "assistant",
                 "content": short_summary,
                 "full_response": full_response,
-                "recommendations": recommendations_text,
-                "has_details": True,
-                "show_details": False
+                "recommendations": recommendations,
+                "has_details": True
             })
             
             # Show immediate button
-            if st.button("🔍 VIEW FULL ANALYSIS", key="detail_new"):
-                st.session_state.messages[-1]["show_details"] = True
+            if st.button("🔍 VIEW FULL ANALYSIS", key=f"detail_{new_idx}"):
+                st.session_state.show_details[new_idx] = True
                 st.rerun()
 
 # Clear button
@@ -455,6 +525,7 @@ if st.session_state.messages:
     with col2:
         if st.button("🗑️ CLEAR LOG", use_container_width=True):
             st.session_state.messages = []
+            st.session_state.show_details = {}
             st.rerun()
 
 # Quick examples
