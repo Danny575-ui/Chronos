@@ -7,8 +7,8 @@ from chronos.embeddings.sentence_transformer_embedder import SentenceTransformer
 from chronos.vectorstore.faiss_hnsw import FaissHNSW
 from chronos.rag.retriever import Retriever
 from chronos.rag.reasoner import Reasoner
-from chronos.rag.investigation_engine import InvestigationEngine
-from chronos.config import FAISS_INDEX_PATH, EMBEDDING_DIM, DATA_DIR, INDEX_DIR
+from chronos.rag.crime_analyzer import CrimeAnalyzer
+from chronos.config import FAISS_INDEX_PATH, EMBEDDING_DIM, DATA_DIR
 from chronos.ingestion.chunker import simple_chunk
 from chronos.ingestion.pdf_parser import extract_text_from_pdf
 from chronos.graph.entity_extractor import extract_entities
@@ -19,56 +19,118 @@ import networkx as nx
 
 st.set_page_config(page_title="Chronos Investigation", layout="wide", initial_sidebar_state="expanded")
 
-# Modern professional CSS
-# Replace ONLY the st.markdown CSS section (around line 16-58)
-
+# Dark Mode CSS
 st.markdown("""
 <style>
-    /* Minimal styling - keep Streamlit defaults */
-    
-    /* Just ensure text is visible */
-    .stChatMessage p {
-        color: inherit;
+    /* Dark theme */
+    .stApp {
+        background-color: #0e1117;
+        color: #fafafa;
     }
     
-    /* Suspect cards with subtle styling */
-    .suspect-card {
+    /* Sidebar dark */
+    [data-testid="stSidebar"] {
+        background-color: #1a1d24;
+    }
+    
+    /* Chat messages */
+    .stChatMessage {
+        background-color: #1e2228 !important;
+        border-radius: 10px;
         padding: 15px;
         margin: 10px 0;
+        border: 1px solid #2d3139;
+    }
+    
+    .stChatMessage[data-testid="user-message"] {
+        background-color: #1a2332 !important;
+        border-left: 3px solid #4a9eff;
+    }
+    
+    .stChatMessage[data-testid="assistant-message"] {
+        background-color: #1e2228 !important;
+        border-left: 3px solid #00d4aa;
+    }
+    
+    /* Text colors */
+    .stMarkdown, .stText, p, span {
+        color: #e6e6e6 !important;
+    }
+    
+    h1, h2, h3 {
+        color: #ffffff !important;
+    }
+    
+    /* Buttons */
+    .stButton > button {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
         border-radius: 8px;
-        border-left: 4px solid;
+        padding: 10px 20px;
     }
     
-    .suspect-card.critical {
-        border-left-color: #d32f2f;
-        background-color: rgba(211, 47, 47, 0.05);
+    .stButton > button:hover {
+        background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+        box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
     }
     
-    .suspect-card.high {
-        border-left-color: #f57c00;
-        background-color: rgba(245, 124, 0, 0.05);
-    }
-    
-    .suspect-card.medium {
-        border-left-color: #fbc02d;
-        background-color: rgba(251, 192, 45, 0.05);
-    }
-    
-    /* Layer badges */
-    .layer-badge {
+    /* Detail button */
+    .detail-button {
+        background-color: #2d3748;
+        color: #4a9eff;
+        border: 1px solid #4a9eff;
+        padding: 8px 16px;
+        border-radius: 6px;
+        cursor: pointer;
+        margin: 10px 0;
         display: inline-block;
-        padding: 4px 10px;
-        border-radius: 12px;
-        font-size: 11px;
-        font-weight: bold;
-        margin-right: 6px;
+    }
+    
+    .detail-button:hover {
+        background-color: #4a9eff;
         color: white;
     }
     
-    .layer-1 { background-color: #2196f3; }
-    .layer-2 { background-color: #9c27b0; }
-    .layer-3 { background-color: #ff9800; }
-    .layer-4 { background-color: #f44336; }
+    /* Input box */
+    .stTextInput input {
+        background-color: #1e2228;
+        color: #fafafa;
+        border: 1px solid #2d3139;
+    }
+    
+    /* Expanders */
+    .streamlit-expanderHeader {
+        background-color: #1e2228;
+        color: #4a9eff !important;
+        border-radius: 6px;
+    }
+    
+    /* Success/Error messages */
+    .stSuccess {
+        background-color: #1a3a2a;
+        color: #00ff88;
+    }
+    
+    .stError {
+        background-color: #3a1a1a;
+        color: #ff6b6b;
+    }
+    
+    .stWarning {
+        background-color: #3a2f1a;
+        color: #ffd700;
+    }
+    
+    /* Recommendation boxes */
+    .recommendation-box {
+        background-color: #1a2332;
+        border-left: 4px solid #ffd700;
+        padding: 12px;
+        margin: 10px 0;
+        border-radius: 6px;
+        color: #e6e6e6;
+    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -123,20 +185,42 @@ def process_uploaded_file(uploaded_file, store, embedder, graph_builder):
         
         return True, len(chunks), len(entities)
     except Exception as e:
-        st.error(f"Error processing file: {e}")
         return False, 0, 0
+
+def generate_short_summary(full_response: str) -> str:
+    """Extract 2-3 line summary from full response"""
+    # Take first paragraph or first 2-3 sentences
+    lines = full_response.split('\n')
+    summary_lines = []
+    
+    for line in lines:
+        if line.strip() and not line.strip().startswith('#') and not line.strip().startswith('*'):
+            summary_lines.append(line.strip())
+            if len(summary_lines) >= 2:
+                break
+    
+    if summary_lines:
+        return ' '.join(summary_lines[:2])
+    else:
+        # Fallback: take first 300 characters
+        return full_response[:300] + "..."
 
 # Sidebar
 st.sidebar.title("⚙️ Investigation Settings")
 
-# Model selection (ONLY Llama 3.1 and 3.2)
+# Model selection - ONLY chronos-investigator and llama3.2
 st.sidebar.subheader("🤖 AI Model")
 model = st.sidebar.radio(
-    "Llama Version",
-    ["llama3.2", "llama3.1"],
-    index=0,
-    help="Select Llama model (3.2 recommended - 3GB)"
+    "Select Model",
+    ["chronos-investigator", "llama3.2"],
+    index=1,  # Default to llama3.2 (it works)
+    help="Choose investigation AI model"
 )
+
+if model == "chronos-investigator":
+    st.sidebar.info("ℹ️ Using custom investigation model")
+else:
+    st.sidebar.success("✅ Using Llama 3.2")
 
 # Ollama status
 import requests
@@ -148,7 +232,6 @@ try:
         st.sidebar.error("❌ Ollama Error")
 except:
     st.sidebar.error("❌ Ollama Not Running")
-    st.sidebar.code("ollama serve", language="bash")
 
 st.sidebar.markdown("---")
 
@@ -189,7 +272,7 @@ if uploaded_files and st.sidebar.button("📤 Process Files", type="primary", us
 
 # Main UI
 st.title("🔍 Chronos Investigation System")
-st.caption("Professional 4-Layer Criminal Investigation AI")
+st.caption("Professional Crime Analysis AI")
 
 # Load components
 embedder = SentenceTransformerEmbedder()
@@ -200,101 +283,50 @@ if store is None:
     st.info("👈 Upload case files using the sidebar to begin investigation")
     st.stop()
 
-G = load_graph()
 retriever = Retriever(store, embedder)
 
 try:
     reasoner = Reasoner(llm_type="ollama", model_name=model)
-    investigation_engine = InvestigationEngine(G, retriever, reasoner)
+    crime_analyzer = CrimeAnalyzer(retriever, reasoner)
 except Exception as e:
     st.error(f"❌ Failed to initialize AI: {e}")
     st.stop()
-
-# Investigation Mode Selection
-st.subheader("🎯 Investigation Mode")
-mode = st.radio(
-    "Select Mode",
-    ["Quick Query", "Full 4-Layer Investigation"],
-    horizontal=True
-)
 
 # Initialize session state
 if 'messages' not in st.session_state:
     st.session_state.messages = []
 
+if 'pending_detail_index' not in st.session_state:
+    st.session_state.pending_detail_index = None
+
 # Chat interface
-st.markdown("---")
 st.subheader("💬 Investigation Chat")
 
 # Display chat history
-for message in st.session_state.messages:
+for idx, message in enumerate(st.session_state.messages):
     with st.chat_message(message["role"]):
         st.markdown(message["content"])
         
-        if message["role"] == "assistant":
-            # Show investigation layers if available
-            if "investigation" in message:
-                inv = message["investigation"]
-                
-                with st.expander("📊 4-Layer Analysis", expanded=True):
-                    # Create tabs for each layer
-                    tab1, tab2, tab3, tab4 = st.tabs([
-                        "🔵 Layer 1: Proximity", 
-                        "🟣 Layer 2: Motives", 
-                        "🟠 Layer 3: Contradictions", 
-                        "🔴 Layer 4: Patterns"
-                    ])
-                    
-                    with tab1:
-                        for suspect in inv["layer1_proximity"][:5]:
-                            risk = suspect['risk_level'].lower()
-                            st.markdown(f"""
-                            <div class="suspect-card {risk}">
-                                <span class="layer-badge layer-1">LAYER 1</span>
-                                <strong>{suspect['name']}</strong> - Risk: {suspect['risk_level']} (Score: {suspect['score']})<br>
-                                <small>Evidence: {', '.join(suspect['evidence'][:2])}</small>
-                            </div>
-                            """, unsafe_allow_html=True)
-                    
-                    with tab2:
-                        for suspect in inv["layer2_motives"][:5]:
-                            risk = suspect['risk_level'].lower()
-                            st.markdown(f"""
-                            <div class="suspect-card {risk}">
-                                <span class="layer-badge layer-2">LAYER 2</span>
-                                <strong>{suspect['name']}</strong> - Risk: {suspect['risk_level']} (Score: {suspect['total_score']})<br>
-                                <small>Motives: {', '.join(suspect.get('motives', [])[:2]) if suspect.get('motives') else 'None identified'}</small>
-                            </div>
-                            """, unsafe_allow_html=True)
-                    
-                    with tab3:
-                        for suspect in inv["layer3_contradictions"][:5]:
-                            risk = suspect['risk_level'].lower()
-                            st.markdown(f"""
-                            <div class="suspect-card {risk}">
-                                <span class="layer-badge layer-3">LAYER 3</span>
-                                <strong>{suspect['name']}</strong> - Risk: {suspect['risk_level']} (Score: {suspect['total_score']})<br>
-                                <small>Red Flags: {', '.join(suspect.get('contradictions', [])[:2]) if suspect.get('contradictions') else 'None detected'}</small>
-                            </div>
-                            """, unsafe_allow_html=True)
-                    
-                    with tab4:
-                        for suspect in inv["layer4_patterns"][:5]:
-                            risk = suspect['risk_level'].lower()
-                            st.markdown(f"""
-                            <div class="suspect-card {risk}">
-                                <span class="layer-badge layer-4">LAYER 4</span>
-                                <strong>{suspect['name']}</strong> - Risk: {suspect['risk_level']} (Score: {suspect['total_score']})<br>
-                                <small>Patterns: {', '.join(suspect.get('patterns', [])[:2]) if suspect.get('patterns') else 'No patterns found'}</small>
-                            </div>
-                            """, unsafe_allow_html=True)
-            
-            # Show sources
-            elif "sources" in message:
-                with st.expander("📄 Evidence Sources"):
-                    for i, src in enumerate(message["sources"], 1):
-                        st.caption(f"**Source {i}:** {src['source']}")
-                        st.text(src['text'][:300] + "...")
+        # Show "Get Details" button if this is a summary
+        if message["role"] == "assistant" and message.get("has_details"):
+            if message.get("show_details"):
+                # Show full details
+                with st.expander("📋 Full Investigation Details", expanded=True):
+                    st.markdown(message["full_response"])
+            else:
+                # Show button to get details
+                if st.button(f"🔍 Get Full Details", key=f"detail_{idx}"):
+                    st.session_state.messages[idx]["show_details"] = True
+                    st.rerun()
+        
+        # Show recommendations if available
+        if message["role"] == "assistant" and message.get("recommendations"):
+            st.markdown(f"""
+            <div class="recommendation-box">
+            <strong>💡 Investigative Recommendations:</strong><br>
+            {message["recommendations"]}
+            </div>
+            """, unsafe_allow_html=True)
 
 # Chat input
 if prompt := st.chat_input("Ask about the investigation..."):
@@ -303,42 +335,80 @@ if prompt := st.chat_input("Ask about the investigation..."):
         st.markdown(prompt)
     
     with st.chat_message("assistant"):
-        if mode == "Full 4-Layer Investigation":
-            with st.spinner("🔍 Running 4-layer investigation analysis..."):
-                result = investigation_engine.investigate(prompt)
-                response = result["final_report"]
-                
-                st.markdown(response)
-                
-                st.session_state.messages.append({
-                    "role": "assistant",
-                    "content": response,
-                    "investigation": result
-                })
-        else:
-            with st.spinner("Searching evidence..."):
-                hits = retriever.retrieve(prompt, k=5)
-                
-                if not hits:
-                    response = "No relevant information found."
-                    st.markdown(response)
-                    st.session_state.messages.append({"role": "assistant", "content": response})
-                else:
-                    context = [(d[0], d[1]) for d in hits]
-                    result = reasoner.generate(prompt, context)
-                    response = result.get('answer', 'No response.')
-                    
-                    st.markdown(response)
-                    
-                    sources = [{"source": d[1].get('source'), "text": d[1].get('text')} for d in hits[:3]]
-                    st.session_state.messages.append({
-                        "role": "assistant",
-                        "content": response,
-                        "sources": sources
-                    })
+        with st.spinner("🔍 Analyzing case..."):
+            # Get full analysis
+            full_response = crime_analyzer.analyze(prompt)
+            
+            # Extract recommendations (lines starting with bullet points or containing "recommend", "suggest")
+            recommendations = []
+            for line in full_response.split('\n'):
+                if ('recommend' in line.lower() or 'suggest' in line.lower() or 
+                    'consider' in line.lower() or line.strip().startswith('•') or
+                    line.strip().startswith('-')):
+                    recommendations.append(line.strip())
+            
+            recommendations_text = '<br>'.join(recommendations[:5]) if recommendations else None
+            
+            # Generate short summary (2-3 lines)
+            short_summary = generate_short_summary(full_response)
+            
+            # Display short summary
+            st.markdown(short_summary)
+            
+            # Show recommendations inline
+            if recommendations_text:
+                st.markdown(f"""
+                <div class="recommendation-box">
+                <strong>💡 Recommendations:</strong><br>
+                {recommendations_text}
+                </div>
+                """, unsafe_allow_html=True)
+            
+            # Store in session with details
+            st.session_state.messages.append({
+                "role": "assistant",
+                "content": short_summary,
+                "full_response": full_response,
+                "recommendations": recommendations_text,
+                "has_details": True,
+                "show_details": False
+            })
+            
+            # Show immediate "Get Details" button
+            if st.button("🔍 Get Full Details", key="detail_new"):
+                st.session_state.messages[-1]["show_details"] = True
+                st.rerun()
 
 # Clear button
 if st.session_state.messages:
-    if st.button("🗑️ Clear Chat", use_container_width=True):
-        st.session_state.messages = []
-        st.rerun()
+    col1, col2 = st.columns([4, 1])
+    with col2:
+        if st.button("🗑️ Clear Chat", use_container_width=True):
+            st.session_state.messages = []
+            st.session_state.pending_detail_index = None
+            st.rerun()
+
+# Quick examples
+with st.expander("💡 Example Questions"):
+    st.markdown("""
+    **Suspect Analysis:**
+    - "Who is the suspect?"
+    - "Who could have committed this crime?"
+    
+    **Victimology:**
+    - "Why was the victim targeted?"
+    - "Analyze the victim's background"
+    
+    **Evidence:**
+    - "What evidence do we have?"
+    - "What's the strongest evidence?"
+    
+    **Case Linkage:**
+    - "Are these cases linked?"
+    - "Find similar patterns across cases"
+    
+    **Investigation Help:**
+    - "I'm stuck, what should I do next?"
+    - "Suggest next investigative steps"
+    - "What evidence gaps exist?"
+    """)

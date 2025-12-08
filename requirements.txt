@@ -7,6 +7,15 @@ PyPDF2
 requests
 matplotlib
 
+# OCR Support
+pytesseract
+pdf2image
+Pillow
+
+# Advanced NLP
+spacy
+spacy-transformers
+
 # API (optional)
 fastapi
 uvicorn

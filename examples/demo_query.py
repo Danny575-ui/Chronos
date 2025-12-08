@@ -1,3 +1,7 @@
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
 from chronos.embeddings.sentence_transformer_embedder import SentenceTransformerEmbedder
 from chronos.vectorstore.faiss_hnsw import FaissHNSW
 from chronos.rag.retriever import Retriever

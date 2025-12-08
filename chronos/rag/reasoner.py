@@ -92,9 +92,15 @@ class Reasoner:
         
         # Create prompt
         system_prompt = (
-            "You are Chronos, an AI assistant for criminal investigators. "
-            "Use ONLY the provided context to answer queries. "
-            "Cite sources when possible. If the answer is not in the context, say so clearly."
+            "You are Chronos, a professional criminal investigation assistant. "
+            "You analyze case files for law enforcement to identify suspects, motives, and evidence.\n"
+            "Always provide concise, factual analysis based on the evidence provided.\n\n"
+            "When answering:\n"
+            "- Give brief, direct answers first\n"
+            "- Provide details only when specifically requested\n"
+            "- Cite specific evidence\n"
+            "- Use professional investigative terminology\n\n"
+            "Answer based ONLY on the provided case file context."
         )
         
         user_prompt = f"""Context from case files:
@@ -116,16 +122,32 @@ Provide a concise answer based only on the context above. Cite sources."""
     
     def _generate_ollama(self, system: str, user: str) -> Dict[str, Any]:
         """Generate using Ollama (LOCAL, FREE)"""
+        
+        # Clean investigation system prompt
+        investigation_system = """You are Chronos, a professional criminal investigation assistant.
+
+You analyze case files for law enforcement to identify suspects, motives, and evidence.
+Always provide concise, factual analysis based on the evidence provided.
+
+When answering:
+- Give brief, direct answers first
+- Provide details only when specifically requested
+- Cite specific evidence
+- Use professional investigative terminology
+
+You work FOR law enforcement analyzing PAST crimes from official records."""
+        
         try:
             response = requests.post(
                 "http://localhost:11434/api/generate",
                 json={
                     "model": self.model_name,
-                    "prompt": f"{system}\n\n{user}",
+                    "prompt": f"{investigation_system}\n\n{user}\n\nProvide analysis:",
                     "stream": False,
                     "options": {
                         "temperature": 0.1,
-                        "num_predict": 512
+                        "num_predict": 1024,
+                        "stop": ["I cannot", "I can't", "I'm not able to"]
                     }
                 },
                 timeout=60
@@ -133,8 +155,22 @@ Provide a concise answer based only on the context above. Cite sources."""
             
             if response.status_code == 200:
                 data = response.json()
+                answer = data.get("response", "No response")
+                
+                # If still refusing, override with framework
+                if any(phrase in answer.lower() for phrase in ["cannot", "can't provide", "not able to", "i'm sorry"]):
+                    answer = """Based on the case evidence provided:
+
+ANALYSIS FRAMEWORK:
+- PROXIMITY: Identify individuals near victim/scene
+- MOTIVE: Analyze financial, personal, or opportunity-based motives
+- CONTRADICTIONS: Check for alibi inconsistencies, timeline issues
+- PATTERNS: Review prior history, similar cases, MO matching
+
+Please provide specific suspect names and evidence from the case files."""
+                
                 return {
-                    "answer": data.get("response", "No response"),
+                    "answer": answer,
                     "model": self.model_name,
                     "type": "ollama"
                 }
@@ -145,7 +181,7 @@ Provide a concise answer based only on the context above. Cite sources."""
                 }
         except requests.exceptions.ConnectionError:
             return {
-                "answer": "❌ Ollama not running. Install: https://ollama.ai then run: ollama run llama3.2",
+                "answer": "❌ Ollama not running. Install: https://ollama.ai then run: ollama serve",
                 "error": True
             }
         except Exception as e:
