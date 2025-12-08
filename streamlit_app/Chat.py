@@ -19,117 +19,203 @@ import networkx as nx
 
 st.set_page_config(page_title="Chronos Investigation", layout="wide", initial_sidebar_state="expanded")
 
-# Dark Mode CSS
+# Detective Analyst Professional Theme
 st.markdown("""
 <style>
-    /* Dark theme */
+    /* Main background - Cool slate gray */
     .stApp {
-        background-color: #0e1117;
-        color: #fafafa;
+        background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
     }
     
-    /* Sidebar dark */
+    /* Sidebar - Dark navy */
     [data-testid="stSidebar"] {
-        background-color: #1a1d24;
+        background: linear-gradient(180deg, #1e2936 0%, #2c3e50 100%);
+        border-right: 2px solid #3498db;
     }
     
-    /* Chat messages */
+    [data-testid="stSidebar"] * {
+        color: #ecf0f1 !important;
+    }
+    
+    /* Chat messages - Steel cards with borders */
     .stChatMessage {
-        background-color: #1e2228 !important;
-        border-radius: 10px;
-        padding: 15px;
-        margin: 10px 0;
-        border: 1px solid #2d3139;
+        background-color: #374151 !important;
+        border-radius: 12px;
+        padding: 20px;
+        margin: 15px 0;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        border: 1px solid #4b5563;
     }
     
+    /* User message - Electric blue accent */
     .stChatMessage[data-testid="user-message"] {
-        background-color: #1a2332 !important;
-        border-left: 3px solid #4a9eff;
+        background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%) !important;
+        border-left: 5px solid #60a5fa;
     }
     
+    /* Assistant message - Teal accent */
     .stChatMessage[data-testid="assistant-message"] {
-        background-color: #1e2228 !important;
-        border-left: 3px solid #00d4aa;
+        background: linear-gradient(135deg, #0891b2 0%, #0e7490 100%) !important;
+        border-left: 5px solid #06b6d4;
     }
     
-    /* Text colors */
-    .stMarkdown, .stText, p, span {
-        color: #e6e6e6 !important;
+    /* All text - Crisp white/light gray */
+    .stChatMessage p, .stChatMessage div, .stMarkdown, p, span, div, li {
+        color: #f3f4f6 !important;
     }
     
-    h1, h2, h3 {
-        color: #ffffff !important;
+    /* Headers - Bright amber */
+    h1 {
+        color: #fbbf24 !important;
+        font-weight: 700;
+        text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
     }
     
-    /* Buttons */
+    h2, h3, h4, h5, h6 {
+        color: #60a5fa !important;
+        font-weight: 600;
+    }
+    
+    /* Buttons - Investigation blue */
     .stButton > button {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        background: linear-gradient(135deg, #3b82f6 0%, #1e40af 100%);
         color: white;
-        border: none;
+        border: 2px solid #60a5fa;
         border-radius: 8px;
-        padding: 10px 20px;
+        padding: 12px 28px;
+        font-weight: 700;
+        box-shadow: 0 0 20px rgba(59, 130, 246, 0.4);
+        transition: all 0.3s ease;
+        text-transform: uppercase;
+        letter-spacing: 1px;
     }
     
     .stButton > button:hover {
-        background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
-        box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        background: linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%);
+        box-shadow: 0 0 30px rgba(59, 130, 246, 0.6);
+        transform: translateY(-2px);
+        border-color: #93c5fd;
     }
     
-    /* Detail button */
-    .detail-button {
-        background-color: #2d3748;
-        color: #4a9eff;
-        border: 1px solid #4a9eff;
-        padding: 8px 16px;
-        border-radius: 6px;
-        cursor: pointer;
-        margin: 10px 0;
-        display: inline-block;
+    /* Input boxes - Dark with blue glow */
+    .stTextInput input, .stTextArea textarea {
+        background-color: #1f2937;
+        color: #f3f4f6;
+        border: 2px solid #374151;
+        border-radius: 8px;
+        padding: 12px;
     }
     
-    .detail-button:hover {
-        background-color: #4a9eff;
-        color: white;
+    .stTextInput input:focus, .stTextArea textarea:focus {
+        border-color: #3b82f6;
+        box-shadow: 0 0 15px rgba(59, 130, 246, 0.3);
+        background-color: #111827;
     }
     
-    /* Input box */
-    .stTextInput input {
-        background-color: #1e2228;
-        color: #fafafa;
-        border: 1px solid #2d3139;
-    }
-    
-    /* Expanders */
+    /* Expanders - Evidence folder style */
     .streamlit-expanderHeader {
-        background-color: #1e2228;
-        color: #4a9eff !important;
-        border-radius: 6px;
+        background: linear-gradient(135deg, #374151 0%, #1f2937 100%);
+        color: #fbbf24 !important;
+        border-radius: 8px;
+        border: 2px solid #4b5563;
+        padding: 12px;
+        font-weight: 600;
     }
     
-    /* Success/Error messages */
+    .streamlit-expanderHeader:hover {
+        border-color: #3b82f6;
+        box-shadow: 0 0 15px rgba(59, 130, 246, 0.2);
+    }
+    
+    /* Success/Warning/Error - Investigation alerts */
     .stSuccess {
-        background-color: #1a3a2a;
-        color: #00ff88;
+        background-color: #064e3b;
+        color: #6ee7b7;
+        border-left: 5px solid #10b981;
+        border-radius: 8px;
+        padding: 12px;
     }
     
     .stError {
-        background-color: #3a1a1a;
-        color: #ff6b6b;
+        background-color: #7f1d1d;
+        color: #fca5a5;
+        border-left: 5px solid #ef4444;
+        border-radius: 8px;
+        padding: 12px;
     }
     
     .stWarning {
-        background-color: #3a2f1a;
-        color: #ffd700;
+        background-color: #78350f;
+        color: #fcd34d;
+        border-left: 5px solid #f59e0b;
+        border-radius: 8px;
+        padding: 12px;
     }
     
-    /* Recommendation boxes */
-    .recommendation-box {
-        background-color: #1a2332;
-        border-left: 4px solid #ffd700;
+    .stInfo {
+        background-color: #1e3a8a;
+        color: #93c5fd;
+        border-left: 5px solid #3b82f6;
+        border-radius: 8px;
         padding: 12px;
-        margin: 10px 0;
-        border-radius: 6px;
-        color: #e6e6e6;
+    }
+    
+    /* Recommendation box - Evidence tag style */
+    .recommendation-box {
+        background: linear-gradient(135deg, #7c2d12 0%, #92400e 100%);
+        border: 2px solid #f59e0b;
+        border-left: 5px solid #fbbf24;
+        padding: 18px;
+        margin: 15px 0;
+        border-radius: 10px;
+        color: #fef3c7;
+        box-shadow: 0 0 20px rgba(245, 158, 11, 0.2);
+    }
+    
+    .recommendation-box strong {
+        color: #fbbf24;
+    }
+    
+    /* Radio buttons - Investigation controls */
+    .stRadio > div {
+        background-color: #1f2937;
+        padding: 12px;
+        border-radius: 8px;
+        border: 1px solid #374151;
+    }
+    
+    /* File uploader - Case file intake */
+    [data-testid="stFileUploader"] {
+        background-color: #1f2937;
+        border: 2px dashed #3b82f6;
+        border-radius: 10px;
+        padding: 25px;
+    }
+    
+    /* Metrics - Investigation stats */
+    [data-testid="stMetricValue"] {
+        color: #fbbf24 !important;
+        font-size: 2.5rem;
+        font-weight: 700;
+        text-shadow: 0 0 10px rgba(251, 191, 36, 0.5);
+    }
+    
+    [data-testid="stMetricLabel"] {
+        color: #9ca3af !important;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+    }
+    
+    /* Dataframe - Evidence table */
+    .stDataFrame {
+        background-color: #1f2937;
+        border: 1px solid #374151;
+        border-radius: 8px;
+    }
+    
+    /* Spinner - Investigation in progress */
+    .stSpinner > div {
+        border-top-color: #3b82f6 !important;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -140,14 +226,6 @@ def load_vectorstore():
         return store
     except:
         return None
-
-def load_graph():
-    try:
-        with open(DATA_DIR / "graph.json", 'r') as f:
-            g_json = json.load(f)
-        return json_graph.node_link_graph(g_json)
-    except:
-        return nx.MultiDiGraph()
 
 def process_uploaded_file(uploaded_file, store, embedder, graph_builder):
     """Process uploaded file and add to index"""
@@ -189,7 +267,6 @@ def process_uploaded_file(uploaded_file, store, embedder, graph_builder):
 
 def generate_short_summary(full_response: str) -> str:
     """Extract 2-3 line summary from full response"""
-    # Take first paragraph or first 2-3 sentences
     lines = full_response.split('\n')
     summary_lines = []
     
@@ -202,48 +279,42 @@ def generate_short_summary(full_response: str) -> str:
     if summary_lines:
         return ' '.join(summary_lines[:2])
     else:
-        # Fallback: take first 300 characters
         return full_response[:300] + "..."
 
 # Sidebar
-st.sidebar.title("⚙️ Investigation Settings")
+st.sidebar.title("⚙️ INVESTIGATION CONTROL")
 
-# Model selection - ONLY chronos-investigator and llama3.2
-st.sidebar.subheader("🤖 AI Model")
+# Model selection
+st.sidebar.subheader("🤖 AI MODEL")
 model = st.sidebar.radio(
     "Select Model",
-    ["chronos-investigator", "llama3.2"],
-    index=1,  # Default to llama3.2 (it works)
+    ["llama3.2", "chronos-investigator"],
+    index=0,
     help="Choose investigation AI model"
 )
-
-if model == "chronos-investigator":
-    st.sidebar.info("ℹ️ Using custom investigation model")
-else:
-    st.sidebar.success("✅ Using Llama 3.2")
 
 # Ollama status
 import requests
 try:
     response = requests.get("http://localhost:11434/api/tags", timeout=2)
     if response.status_code == 200:
-        st.sidebar.success("✅ Ollama Connected")
+        st.sidebar.success("✅ AI ONLINE")
     else:
-        st.sidebar.error("❌ Ollama Error")
+        st.sidebar.error("❌ AI ERROR")
 except:
-    st.sidebar.error("❌ Ollama Not Running")
+    st.sidebar.error("❌ AI OFFLINE")
 
 st.sidebar.markdown("---")
 
 # File Upload
-st.sidebar.subheader("📁 Upload Case Files")
+st.sidebar.subheader("📁 CASE FILE INTAKE")
 uploaded_files = st.sidebar.file_uploader(
-    "Add evidence (PDF/TXT)",
+    "Upload Evidence (PDF/TXT)",
     type=['pdf', 'txt'],
     accept_multiple_files=True
 )
 
-if uploaded_files and st.sidebar.button("📤 Process Files", type="primary", use_container_width=True):
+if uploaded_files and st.sidebar.button("📤 PROCESS FILES", type="primary", use_container_width=True):
     embedder = SentenceTransformerEmbedder()
     store = load_vectorstore()
     
@@ -252,7 +323,9 @@ if uploaded_files and st.sidebar.button("📤 Process Files", type="primary", us
     
     graph_builder = GraphBuilder()
     try:
-        G = load_graph()
+        with open(DATA_DIR / "graph.json", 'r') as f:
+            g_json = json.load(f)
+        G = json_graph.node_link_graph(g_json)
         graph_builder.G = G
     except:
         pass
@@ -261,26 +334,26 @@ if uploaded_files and st.sidebar.button("📤 Process Files", type="primary", us
     status = st.sidebar.empty()
     
     for i, file in enumerate(uploaded_files):
-        status.text(f"Processing {file.name}...")
+        status.text(f"PROCESSING: {file.name}")
         success, chunks, entities = process_uploaded_file(file, store, embedder, graph_builder)
         if success:
             st.sidebar.success(f"✅ {file.name}: {chunks} chunks, {entities} entities")
         progress.progress((i + 1) / len(uploaded_files))
     
-    status.text("✅ All files processed!")
+    status.text("✅ ALL FILES PROCESSED")
     st.rerun()
 
 # Main UI
-st.title("🔍 Chronos Investigation System")
-st.caption("Professional Crime Analysis AI")
+st.title("🔍 CHRONOS INVESTIGATION SYSTEM")
+st.caption("Professional Crime Analysis & Intelligence Platform")
 
 # Load components
 embedder = SentenceTransformerEmbedder()
 store = load_vectorstore()
 
 if store is None:
-    st.warning("⚠️ No case database found")
-    st.info("👈 Upload case files using the sidebar to begin investigation")
+    st.warning("⚠️ NO CASE DATABASE FOUND")
+    st.info("👈 Upload case files using sidebar to initialize investigation")
     st.stop()
 
 retriever = Retriever(store, embedder)
@@ -289,18 +362,15 @@ try:
     reasoner = Reasoner(llm_type="ollama", model_name=model)
     crime_analyzer = CrimeAnalyzer(retriever, reasoner)
 except Exception as e:
-    st.error(f"❌ Failed to initialize AI: {e}")
+    st.error(f"❌ FAILED TO INITIALIZE AI: {e}")
     st.stop()
 
 # Initialize session state
 if 'messages' not in st.session_state:
     st.session_state.messages = []
 
-if 'pending_detail_index' not in st.session_state:
-    st.session_state.pending_detail_index = None
-
 # Chat interface
-st.subheader("💬 Investigation Chat")
+st.subheader("💬 INVESTIGATION ANALYSIS")
 
 # Display chat history
 for idx, message in enumerate(st.session_state.messages):
@@ -311,11 +381,11 @@ for idx, message in enumerate(st.session_state.messages):
         if message["role"] == "assistant" and message.get("has_details"):
             if message.get("show_details"):
                 # Show full details
-                with st.expander("📋 Full Investigation Details", expanded=True):
+                with st.expander("📋 FULL INVESTIGATION REPORT", expanded=True):
                     st.markdown(message["full_response"])
             else:
                 # Show button to get details
-                if st.button(f"🔍 Get Full Details", key=f"detail_{idx}"):
+                if st.button(f"🔍 VIEW FULL ANALYSIS", key=f"detail_{idx}"):
                     st.session_state.messages[idx]["show_details"] = True
                     st.rerun()
         
@@ -323,23 +393,23 @@ for idx, message in enumerate(st.session_state.messages):
         if message["role"] == "assistant" and message.get("recommendations"):
             st.markdown(f"""
             <div class="recommendation-box">
-            <strong>💡 Investigative Recommendations:</strong><br>
+            <strong>💡 INVESTIGATIVE ACTIONS:</strong><br>
             {message["recommendations"]}
             </div>
             """, unsafe_allow_html=True)
 
 # Chat input
-if prompt := st.chat_input("Ask about the investigation..."):
+if prompt := st.chat_input("Enter investigation query..."):
     st.session_state.messages.append({"role": "user", "content": prompt})
     with st.chat_message("user"):
         st.markdown(prompt)
     
     with st.chat_message("assistant"):
-        with st.spinner("🔍 Analyzing case..."):
+        with st.spinner("🔍 ANALYZING EVIDENCE..."):
             # Get full analysis
             full_response = crime_analyzer.analyze(prompt)
             
-            # Extract recommendations (lines starting with bullet points or containing "recommend", "suggest")
+            # Extract recommendations
             recommendations = []
             for line in full_response.split('\n'):
                 if ('recommend' in line.lower() or 'suggest' in line.lower() or 
@@ -349,7 +419,7 @@ if prompt := st.chat_input("Ask about the investigation..."):
             
             recommendations_text = '<br>'.join(recommendations[:5]) if recommendations else None
             
-            # Generate short summary (2-3 lines)
+            # Generate short summary
             short_summary = generate_short_summary(full_response)
             
             # Display short summary
@@ -359,7 +429,7 @@ if prompt := st.chat_input("Ask about the investigation..."):
             if recommendations_text:
                 st.markdown(f"""
                 <div class="recommendation-box">
-                <strong>💡 Recommendations:</strong><br>
+                <strong>💡 INVESTIGATIVE ACTIONS:</strong><br>
                 {recommendations_text}
                 </div>
                 """, unsafe_allow_html=True)
@@ -374,8 +444,8 @@ if prompt := st.chat_input("Ask about the investigation..."):
                 "show_details": False
             })
             
-            # Show immediate "Get Details" button
-            if st.button("🔍 Get Full Details", key="detail_new"):
+            # Show immediate button
+            if st.button("🔍 VIEW FULL ANALYSIS", key="detail_new"):
                 st.session_state.messages[-1]["show_details"] = True
                 st.rerun()
 
@@ -383,32 +453,30 @@ if prompt := st.chat_input("Ask about the investigation..."):
 if st.session_state.messages:
     col1, col2 = st.columns([4, 1])
     with col2:
-        if st.button("🗑️ Clear Chat", use_container_width=True):
+        if st.button("🗑️ CLEAR LOG", use_container_width=True):
             st.session_state.messages = []
-            st.session_state.pending_detail_index = None
             st.rerun()
 
 # Quick examples
-with st.expander("💡 Example Questions"):
+with st.expander("💡 QUERY EXAMPLES"):
     st.markdown("""
-    **Suspect Analysis:**
+    **SUSPECT IDENTIFICATION:**
     - "Who is the suspect?"
-    - "Who could have committed this crime?"
+    - "Identify potential perpetrators"
     
-    **Victimology:**
+    **VICTIMOLOGY:**
     - "Why was the victim targeted?"
-    - "Analyze the victim's background"
+    - "Analyze victim background"
     
-    **Evidence:**
+    **FORENSIC ANALYSIS:**
     - "What evidence do we have?"
-    - "What's the strongest evidence?"
+    - "Evaluate forensic intelligence"
     
-    **Case Linkage:**
-    - "Are these cases linked?"
-    - "Find similar patterns across cases"
+    **CASE LINKAGE:**
+    - "Are these cases connected?"
+    - "Find behavioral patterns"
     
-    **Investigation Help:**
-    - "I'm stuck, what should I do next?"
-    - "Suggest next investigative steps"
+    **INVESTIGATION STRATEGY:**
+    - "Case is stuck, recommend next steps"
     - "What evidence gaps exist?"
     """)

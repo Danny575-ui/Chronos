@@ -9,17 +9,113 @@ import json
 from chronos.config import DATA_DIR
 import matplotlib.pyplot as plt
 
-st.set_page_config(page_title="Knowledge Graph", layout="wide")
+st.set_page_config(page_title="Evidence Network", layout="wide")
 
-st.title("🕸️ Investigation Knowledge Graph")
-st.caption("Visual network of entities and relationships from case files")
+# Detective Analyst Professional Theme (matching Chat.py)
+st.markdown("""
+<style>
+    .stApp {
+        background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+    }
+    
+    [data-testid="stSidebar"] {
+        background: linear-gradient(180deg, #1e2936 0%, #2c3e50 100%);
+        border-right: 2px solid #3498db;
+    }
+    
+    [data-testid="stSidebar"] * {
+        color: #ecf0f1 !important;
+    }
+    
+    h1 {
+        color: #fbbf24 !important;
+        font-weight: 700;
+        text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+    }
+    
+    h2, h3, h4, h5, h6 {
+        color: #60a5fa !important;
+        font-weight: 600;
+    }
+    
+    p, div, span, li {
+        color: #f3f4f6 !important;
+    }
+    
+    /* Metrics - Investigation stats */
+    .stMetric {
+        background: linear-gradient(135deg, #374151 0%, #1f2937 100%);
+        padding: 20px;
+        border-radius: 12px;
+        border: 2px solid #4b5563;
+        box-shadow: 0 0 20px rgba(59, 130, 246, 0.2);
+    }
+    
+    [data-testid="stMetricValue"] {
+        color: #fbbf24 !important;
+        font-size: 2.5rem;
+        font-weight: 700;
+        text-shadow: 0 0 10px rgba(251, 191, 36, 0.5);
+    }
+    
+    [data-testid="stMetricLabel"] {
+        color: #9ca3af !important;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+    }
+    
+    /* Dataframe - Evidence table */
+    .stDataFrame {
+        background-color: #1f2937;
+        border: 2px solid #374151;
+        border-radius: 10px;
+    }
+    
+    .stDataFrame tbody tr {
+        background-color: #374151;
+    }
+    
+    .stDataFrame thead tr th {
+        background-color: #1f2937;
+        color: #fbbf24 !important;
+    }
+    
+    /* Expanders */
+    .streamlit-expanderHeader {
+        background: linear-gradient(135deg, #374151 0%, #1f2937 100%);
+        color: #fbbf24 !important;
+        border-radius: 8px;
+        border: 2px solid #4b5563;
+        padding: 12px;
+        font-weight: 600;
+    }
+    
+    /* Slider */
+    .stSlider {
+        color: #60a5fa !important;
+    }
+    
+    /* Selectbox */
+    .stSelectbox {
+        color: #f3f4f6 !important;
+    }
+    
+    /* Multiselect */
+    .stMultiSelect {
+        color: #f3f4f6 !important;
+    }
+</style>
+""", unsafe_allow_html=True)
+
+st.title("🕸️ EVIDENCE NETWORK ANALYSIS")
+st.caption("Entity Relationship Intelligence System")
 
 # Load graph
 graph_path = DATA_DIR / "graph.json"
 
 if not graph_path.exists():
-    st.warning("⚠️ No graph data found. Upload case files to build the knowledge graph.")
-    st.info("👈 Go to Chat page and upload files first")
+    st.warning("⚠️ NO NETWORK DATA FOUND")
+    st.info("👈 Return to Chat and upload case files to build evidence network")
     st.stop()
 
 try:
@@ -27,54 +123,52 @@ try:
         g_json = json.load(f)
     G = json_graph.node_link_graph(g_json)
 except Exception as e:
-    st.error(f"Error loading graph: {e}")
+    st.error(f"❌ NETWORK LOADING ERROR: {e}")
     st.stop()
 
 # Graph statistics
-st.subheader("📊 Graph Statistics")
+st.subheader("📊 NETWORK INTELLIGENCE")
 col1, col2, col3, col4 = st.columns(4)
 with col1:
-    st.metric("Total Entities", G.number_of_nodes())
+    st.metric("TOTAL ENTITIES", G.number_of_nodes())
 with col2:
-    st.metric("Total Relationships", G.number_of_edges())
+    st.metric("CONNECTIONS", G.number_of_edges())
 with col3:
-    st.metric("Connected Components", nx.number_weakly_connected_components(G))
+    st.metric("CLUSTERS", nx.number_weakly_connected_components(G))
 with col4:
-    # Count by type
     persons = len([n for n in G.nodes() if G.nodes[n].get('type') == 'person'])
-    st.metric("Persons", persons)
+    st.metric("PERSONS", persons)
 
 st.markdown("---")
 
 # Sidebar settings
-st.sidebar.subheader("🎨 Visualization Settings")
-max_nodes = st.sidebar.slider("Max nodes to display", 10, 200, 50)
-layout_type = st.sidebar.selectbox("Layout Algorithm", ["Spring", "Circular", "Kamada-Kawai", "Random"])
-node_size = st.sidebar.slider("Node Size", 100, 1000, 300)
+st.sidebar.subheader("🎨 NETWORK CONTROLS")
+max_nodes = st.sidebar.slider("Entity Limit", 10, 200, 50)
+layout_type = st.sidebar.selectbox("Layout Engine", ["Spring", "Circular", "Kamada-Kawai", "Random"])
+node_size = st.sidebar.slider("Node Size", 100, 1000, 400)
 
 # Filter by entity type
-st.sidebar.subheader("🔍 Filter by Type")
+st.sidebar.subheader("🔍 ENTITY FILTER")
 entity_types = set([G.nodes[n].get('type', 'unknown') for n in G.nodes()])
-selected_types = st.sidebar.multiselect("Show entity types", list(entity_types), default=list(entity_types))
+selected_types = st.sidebar.multiselect("Show Types", list(entity_types), default=list(entity_types))
 
 # Sample and filter nodes
 if G.number_of_nodes() > max_nodes:
-    # Filter by selected types first
     filtered_nodes = [n for n in G.nodes() if G.nodes[n].get('type', 'unknown') in selected_types]
     nodes = filtered_nodes[:max_nodes]
     H = G.subgraph(nodes)
-    st.info(f"Showing {len(nodes)} of {G.number_of_nodes()} entities (filtered by type)")
+    st.info(f"📍 Displaying {len(nodes)} of {G.number_of_nodes()} entities")
 else:
     filtered_nodes = [n for n in G.nodes() if G.nodes[n].get('type', 'unknown') in selected_types]
     H = G.subgraph(filtered_nodes)
 
 if H.number_of_nodes() == 0:
-    st.warning("No entities match the selected filters")
+    st.warning("⚠️ NO ENTITIES MATCH FILTER CRITERIA")
     st.stop()
 
 # Choose layout
-st.subheader("🗺️ Network Visualization")
-with st.spinner("Generating graph layout..."):
+st.subheader("🗺️ NETWORK VISUALIZATION")
+with st.spinner("GENERATING NETWORK TOPOLOGY..."):
     if layout_type == "Spring":
         pos = nx.spring_layout(H, k=0.5, iterations=50, seed=42)
     elif layout_type == "Circular":
@@ -84,90 +178,94 @@ with st.spinner("Generating graph layout..."):
     else:
         pos = nx.random_layout(H, seed=42)
 
-# Draw graph
-fig, ax = plt.subplots(figsize=(18, 14))
-ax.set_facecolor('#f5f7fa')
-fig.patch.set_facecolor('#f5f7fa')
+# Draw graph with detective theme
+fig, ax = plt.subplots(figsize=(20, 15), facecolor='#2c3e50')
+ax.set_facecolor('#34495e')
 
-# Color nodes by type
+# Color nodes by type - Investigation colors
 node_colors = []
 for node in H.nodes():
     node_type = H.nodes[node].get('type', 'unknown')
     if node_type == 'person':
-        node_colors.append('#e74c3c')  # Red
+        node_colors.append('#ef4444')  # Red - Suspect
     elif node_type == 'location':
-        node_colors.append('#3498db')  # Blue
+        node_colors.append('#3b82f6')  # Blue - Location
     elif node_type == 'vehicle':
-        node_colors.append('#f39c12')  # Orange
+        node_colors.append('#f59e0b')  # Amber - Vehicle
     elif node_type == 'date':
-        node_colors.append('#2ecc71')  # Green
+        node_colors.append('#10b981')  # Green - Time
+    elif node_type == 'evidence':
+        node_colors.append('#8b5cf6')  # Purple - Evidence
     else:
-        node_colors.append('#95a5a6')  # Gray
+        node_colors.append('#6b7280')  # Gray - Other
 
-# Draw components
-nx.draw_networkx_nodes(H, pos, node_color=node_colors, node_size=node_size, alpha=0.9, ax=ax)
-nx.draw_networkx_edges(H, pos, edge_color='#7f8c8d', alpha=0.3, arrows=True, 
-                       arrowsize=15, width=1.5, ax=ax)
-nx.draw_networkx_labels(H, pos, font_size=9, font_weight='bold', font_color='#2c3e50', ax=ax)
+# Draw network
+nx.draw_networkx_nodes(H, pos, node_color=node_colors, node_size=node_size, 
+                       alpha=0.9, ax=ax, edgecolors='#fbbf24', linewidths=3)
+nx.draw_networkx_edges(H, pos, edge_color='#60a5fa', alpha=0.3, arrows=True, 
+                       arrowsize=20, width=2.5, ax=ax, arrowstyle='->', connectionstyle='arc3,rad=0.1')
+nx.draw_networkx_labels(H, pos, font_size=10, font_weight='bold', 
+                        font_color='#f3f4f6', ax=ax)
 
 ax.axis('off')
-ax.set_title("Entity Relationship Network", fontsize=20, fontweight='bold', color='#2c3e50', pad=20)
+ax.set_title("INVESTIGATION NETWORK TOPOLOGY", fontsize=28, fontweight='bold', 
+             color='#fbbf24', pad=25, family='monospace')
 
 st.pyplot(fig)
 
 # Legend
-st.markdown("### 🎨 Entity Type Legend")
+st.markdown("### 🎨 ENTITY CLASSIFICATION")
 col1, col2, col3, col4, col5 = st.columns(5)
 with col1:
-    st.markdown("🔴 **Person**")
+    st.markdown("🔴 **PERSON**")
 with col2:
-    st.markdown("🔵 **Location**")
+    st.markdown("🔵 **LOCATION**")
 with col3:
-    st.markdown("🟠 **Vehicle**")
+    st.markdown("🟠 **VEHICLE**")
 with col4:
-    st.markdown("🟢 **Date/Time**")
+    st.markdown("🟢 **TIME/DATE**")
 with col5:
-    st.markdown("⚪ **Other**")
+    st.markdown("🟣 **EVIDENCE**")
 
 st.markdown("---")
 
 # Entity details table
-st.subheader("📋 Entity Details")
+st.subheader("📋 ENTITY INTELLIGENCE DATABASE")
 
 # Prepare data for table
 entity_data = []
-for node in list(H.nodes())[:100]:  # Limit to 100 for performance
+for node in list(H.nodes())[:100]:
     entity_data.append({
         "Entity": G.nodes[node].get('text', node)[:50],
-        "Type": G.nodes[node].get('type', 'unknown'),
-        "Connections": G.degree(node),
-        "Source Doc": G.nodes[node].get('source_doc', 'N/A')
+        "Type": G.nodes[node].get('type', 'unknown').upper(),
+        "Links": G.degree(node),
+        "Source": G.nodes[node].get('source_doc', 'N/A')
     })
 
 st.dataframe(entity_data, use_container_width=True, height=400)
 
 # Network analysis
 st.markdown("---")
-st.subheader("🔍 Network Analysis")
+st.subheader("🔍 NETWORK INTELLIGENCE ANALYSIS")
 
 col1, col2 = st.columns(2)
 
 with col1:
-    st.markdown("**Most Connected Entities**")
-    # Get top 10 by degree
+    st.markdown("**HIGH-PRIORITY ENTITIES** (Most Connected)")
     degrees = dict(G.degree())
     top_entities = sorted(degrees.items(), key=lambda x: x[1], reverse=True)[:10]
     for i, (node, degree) in enumerate(top_entities, 1):
         node_text = G.nodes[node].get('text', node)[:40]
-        node_type = G.nodes[node].get('type', 'unknown')
-        st.write(f"{i}. **{node_text}** ({node_type}) - {degree} connections")
+        node_type = G.nodes[node].get('type', 'unknown').upper()
+        st.write(f"{i}. **{node_text}** ({node_type}) — {degree} connections")
 
 with col2:
-    st.markdown("**Entity Type Distribution**")
+    st.markdown("**ENTITY DISTRIBUTION**")
     type_counts = {}
     for node in G.nodes():
-        node_type = G.nodes[node].get('type', 'unknown')
+        node_type = G.nodes[node].get('type', 'unknown').upper()
         type_counts[node_type] = type_counts.get(node_type, 0) + 1
     
     for entity_type, count in sorted(type_counts.items(), key=lambda x: x[1], reverse=True):
-        st.write(f"**{entity_type.title()}**: {count}")
+        percentage = (count / G.number_of_nodes()) * 100
+        st.write(f"**{entity_type}**: {count} ({percentage:.1f}%)")
