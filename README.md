@@ -671,7 +671,7 @@ This software is designed for **educational, research, and training purposes**. 
 
 <div align="center">
 
-**Built with ❤️ for justice, truth, and the pursuit of knowledge**
+
 
 [⬆ Back to Top](#-chronos---ai-powered-crime-analysis-system)
 
