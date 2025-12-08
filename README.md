@@ -8,33 +8,33 @@
 
 ---
 
-## 📖 Description
+##  Description
 
 **Chronos** combines cutting-edge artificial intelligence with forensic science principles to revolutionize criminal investigation analysis. Built on a Retrieval-Augmented Generation (RAG) architecture, Chronos processes multiple case files simultaneously, extracting entities, identifying patterns, and providing professional-grade investigative insights.
 
 ### What Makes Chronos Unique?
 
-🔍 **Intelligent Multi-Case Analysis**
+  **Intelligent Multi-Case Analysis**
 - Processes unlimited case documents (PDF, TXT, DOCX)
 - Automatically extracts suspects, victims, evidence, locations, and relationships
 - Identifies patterns across seemingly unrelated cases
 - Builds comprehensive entity relationship networks
 
-🧠 **Professional Forensic Framework**
+  **Professional Forensic Framework**
 - Behavioral profiling based on investigative psychology
 - Victimology analysis for pattern recognition
 - Modus Operandi (MO) detection and comparison
 - Crime scene analysis and evidence correlation
 - Timeline reconstruction across multiple incidents
 
-💡 **Actionable Intelligence**
+  **Actionable Intelligence**
 - Natural language queries - ask questions like talking to a detective
 - Automated recommendations for next investigative steps
 - Evidence gap identification
 - Suspect connection mapping
 - Geographic and temporal pattern analysis
 
-🎨 **Modern Detective Interface**
+   **Modern Detective Interface**
 - Professional dark-themed UI designed for investigators
 - Real-time chat interface with AI analyst
 - Interactive network graphs showing case connections
@@ -52,11 +52,11 @@
 
 ### Use Cases
 
-✅ **Law Enforcement:** Analyze multiple case files for serial crime patterns  
-✅ **Cold Case Units:** Find missed connections in historical cases  
-✅ **Criminal Intelligence:** Identify suspect networks and associations  
-✅ **Forensic Research:** Study crime patterns and behavioral signatures  
-✅ **Training & Education:** Demonstrate investigative techniques  
+**Law Enforcement:** Analyze multiple case files for serial crime patterns  
+**Cold Case Units:** Find missed connections in historical cases  
+**Criminal Intelligence:** Identify suspect networks and associations  
+**Forensic Research:** Study crime patterns and behavioral signatures  
+**Training & Education:** Demonstrate investigative techniques  
 
 ---
 
@@ -122,26 +122,7 @@ SpaCy requires a language model for entity extraction:
 python -m spacy download en_core_web_sm
 ```
 
-#### Step 5: Set Up Anthropic API Key
-You need an API key to use Claude AI.
-
-1. **Get your API key:** Visit [https://console.anthropic.com/](https://console.anthropic.com/)
-2. **Create account** and generate an API key
-3. **Create `.env` file** in the root directory:
-
-**Windows:**
-```bash
-echo ANTHROPIC_API_KEY=your_api_key_here > .env
-```
-
-**macOS/Linux:**
-```bash
-echo "ANTHROPIC_API_KEY=your_api_key_here" > .env
-```
-
-Or manually create a file named `.env` with:
-```
-ANTHROPIC_API_KEY=sk-ant-api03-your-actual-key-here
+#### Step 5: Set Up Llama 3.2
 ```
 
 #### Step 6: Create Required Directories
@@ -162,19 +143,16 @@ chronos/
 ├── streamlit_app/         # Application files
 ├── chronos/              # Core engine
 ├── data/                 # Generated data (empty initially)
-├── indexes/              # Vector indexes (empty initially)
-├── case_pdfs/           # Your case files go here
-├── .env                 # API key (you created this)
-└── requirements.txt     # Dependencies list
+├── indexes/  ndencies list
 ```
 
 #### Step 7: Verify Installation
 Test that everything is installed correctly:
 ```bash
-python -c "import streamlit; import anthropic; import faiss; print('✅ All dependencies installed!')"
+python -c "import streamlit; import anthropic; import faiss; print(' All dependencies installed!')"
 ```
 
-You should see: `✅ All dependencies installed!`
+You should see: `All dependencies installed!`
 
 ---
 
@@ -203,10 +181,10 @@ If it doesn't open automatically, manually visit: `http://localhost:8501`
 ![Chronos Dashboard](screenshots/dashboard.png)
 
 The **Command Center** is your central hub for criminal investigation analysis. Features include:
-- 🎯 Quick access navigation sidebar
-- 💬 AI-powered chat interface
-- 📊 Real-time case processing status
-- 🕵️ Professional detective-themed dark mode
+-  Quick access navigation sidebar
+-  AI-powered chat interface
+-  Real-time case processing status
+-  Professional detective-themed dark mode
 
 ---
 
@@ -214,12 +192,12 @@ The **Command Center** is your central hub for criminal investigation analysis. 
 ![Upload Page](screenshots/upload.png)
 
 **Upload and process your case files effortlessly:**
-- ✅ Drag-and-drop or browse for files
-- ✅ Supports PDF, TXT, and DOCX formats
-- ✅ Multi-file upload (process entire case folders at once)
-- ✅ Real-time processing progress bars
-- ✅ Automatic entity extraction and indexing
-- ✅ Vector embedding for semantic search
+-  Drag-and-drop or browse for files
+-  Supports PDF, TXT, and DOCX formats
+-  Multi-file upload (process entire case folders at once)
+-  Real-time processing progress bars
+-  Automatic entity extraction and indexing
+-  Vector embedding for semantic search
 
 **How to use:**
 1. Click "Browse files" or drag files into the upload area
@@ -233,11 +211,11 @@ The **Command Center** is your central hub for criminal investigation analysis. 
 ![Chat Interface](screenshots/chat.png)
 
 **Interact with your AI investigative analyst:**
-- 💬 Natural language queries - ask questions in plain English
-- ⚡ Instant responses with professional forensic analysis
-- 📋 **Quick Summary** - 2-3 line direct answers
-- 🎯 **Actionable Recommendations** - Highlighted key next steps
-- 📄 **Full Analysis** - Expandable detailed breakdown
+-  Natural language queries - ask questions in plain English
+-  Instant responses with professional forensic analysis
+-  **Quick Summary** - 2-3 line direct answers
+-  **Actionable Recommendations** - Highlighted key next steps
+-  **Full Analysis** - Expandable detailed breakdown
 
 **Sample conversation flow:**
 ```
